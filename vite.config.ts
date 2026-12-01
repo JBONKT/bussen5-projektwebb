@@ -1,0 +1,42 @@
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
+
+export default defineConfig({
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['favicon.svg'],
+      manifest: {
+        name: 'Inventering Bussen 5 — Projektwebb',
+        short_name: 'Bussen 5',
+        description: 'Översiktshub för inventering Bussen 5 (Sodexo 1751)',
+        theme_color: '#1a3d45',
+        background_color: '#f3f6f5',
+        display: 'standalone',
+        lang: 'sv',
+        icons: [
+          {
+            src: '/favicon.svg',
+            sizes: 'any',
+            type: 'image/svg+xml',
+            purpose: 'any maskable',
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,ico,svg,woff2}'],
+        navigateFallback: '/index.html',
+      },
+    }),
+  ],
+  server: {
+    host: '127.0.0.1',
+    port: 5174,
+  },
+  preview: {
+    host: '127.0.0.1',
+    port: 4174,
+  },
+})
