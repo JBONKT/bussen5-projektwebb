@@ -35,9 +35,7 @@ jobs:
         env:
           GITHUB_PAGES: 'true'
 
-      # SPA deep links (e.g. /gaplista) on project Pages
-      - name: SPA fallback
-        run: cp dist/index.html dist/404.html
+      # public/404.html (SPA redirect) is copied into dist by Vite
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

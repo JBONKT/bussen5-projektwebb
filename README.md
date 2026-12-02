@@ -35,5 +35,6 @@ Produktion deployas automatiskt från `main` via GitHub Actions (`.github/workfl
 - Site: https://jbonkt.github.io/bussen5-projektwebb/
 - Build sätter `GITHUB_PAGES=true` → Vite `base` `/bussen5-projektwebb/`
 - Lokal dev behåller `base: /`
+- Deep links: `public/404.html` omdirigerar till index med path i query; `index.html` återställer URL via `history.replaceState`
 
 Se Project-store: `docs/projektwebb.md`.
