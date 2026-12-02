@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { META, PREFERENCES } from '../data/meta'
 import { OBJECT_COUNT } from '../data/objects'
-import { GAPS } from '../data/gaps'
+import { GAP_COUNT } from '../data/gaps'
 import { OPEN_QUESTIONS } from '../data/questions'
 
 export function Overview() {
@@ -32,9 +32,9 @@ export function Overview() {
         <ul className="stat-list">
           <li>
             <strong>{OBJECT_COUNT}</strong> Bilaga 1-objekt
-          </li>
+</li>
           <li>
-            <strong>{GAPS.length}</strong> gap-spår vs plats
+            <strong>{GAP_COUNT}</strong> gap-spår vs plats
           </li>
           <li>
             <strong>{OPEN_QUESTIONS.length}</strong> öppna frågor (ingen inventeringsblocker)
