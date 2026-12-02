@@ -2,7 +2,11 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// Project Pages URL: https://jbonkt.github.io/bussen5-projektwebb/
+const pagesBase = '/bussen5-projektwebb/'
+
 export default defineConfig({
+  base: process.env.GITHUB_PAGES === 'true' ? pagesBase : '/',
   plugins: [
     react(),
     VitePWA({
