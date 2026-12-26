@@ -3,10 +3,13 @@ import {
   askCommand,
   bridgeAsk,
   bridgeVisit,
+  getBridgeToken,
   GUIDE_STEPS,
   hauhauPrompt,
+  isBridgeAllowed,
   newMark,
   nextOpenIndex,
+  setBridgeToken,
   START_COMMANDS,
   type GuideLink,
   type GuideState,
@@ -63,6 +66,7 @@ export function GuidePanel({ guide, statuses, bridge, onChange, onNavigate }: Pr
   const [question, setQuestion] = useState('')
   const [answer, setAnswer] = useState('')
   const [busy, setBusy] = useState(false)
+  const [tokenDraft, setTokenDraft] = useState(() => getBridgeToken())
 
   const focusIdx = Math.max(
     0,
@@ -240,6 +244,23 @@ export function GuidePanel({ guide, statuses, bridge, onChange, onNavigate }: Pr
             : 'Bryggan är nere. Appen funkar ändå; kopiera kommandon till terminalen.'}
         </p>
         {bridge.error && <p className="guide-why">{bridge.error}</p>}
+        {isBridgeAllowed() && (
+          <div className="field">
+            <label htmlFor="bridge-token">Brygg-token (samma som BUSSEN5_BRIDGE_TOKEN)</label>
+            <input
+              id="bridge-token"
+              type="password"
+              autoComplete="off"
+              value={tokenDraft}
+              onChange={(e) => setTokenDraft(e.target.value)}
+              onBlur={() => {
+                setBridgeToken(tokenDraft)
+                void bridge.syncNow()
+              }}
+              placeholder="Klistra in token från npm run bridge"
+            />
+          </div>
+        )}
 
         <div className="btn-row">
           <button

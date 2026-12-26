@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { GuidePanel } from './components/GuidePanel'
 import { PhotoCapture } from './components/PhotoCapture'
@@ -17,6 +17,9 @@ import { useBridgeSync } from './lib/useBridgeSync'
 import {
   createBlank,
   deleteObject,
+  deletePhoto,
+  getPhotosForObject,
+  getStorageWarning,
   hintFaHg,
   loadObjects,
   resetToSeed,
@@ -43,7 +46,9 @@ export function FieldApp() {
   const [q, setQ] = useState('')
   const [statusFilter, setStatusFilter] = useState<Status | 'alla'>('alla')
   const [draft, setDraft] = useState<InventoryObject | null>(null)
-  const [msg, setMsg] = useState('')
+  const [draftPhotoBaseline, setDraftPhotoBaseline] = useState<string[]>([])
+  const draftOp = useRef(false)
+  const [msg, setMsg] = useState(() => getStorageWarning())
   const [guide, setGuideState] = useState<GuideState>(() => loadGuideState())
 
   const setGuide = useCallback((next: GuideState) => {
@@ -83,6 +88,7 @@ export function FieldApp() {
     const obj = objects.find((o) => o.id === id)
     if (!obj) return
     setDraft({ ...obj })
+    setDraftPhotoBaseline([...obj.photoIds])
     setView({ name: 'edit', objectId: id })
   }
 
@@ -115,11 +121,33 @@ export function FieldApp() {
 
   function openNew(module: ModuleId) {
     setDraft(createBlank(module))
+    setDraftPhotoBaseline([])
     setView({ name: 'new', module })
   }
 
+  async function discardUnsavedPhotos(current: InventoryObject, baseline: string[]) {
+    const keep = new Set(baseline)
+    const stored = await getPhotosForObject(current.id)
+    const extras = stored.filter((p) => !keep.has(p.id)).map((p) => p.id)
+    await Promise.all(extras.map((id) => deletePhoto(id)))
+  }
+
+  async function cancelDraft() {
+    if (draftOp.current) return
+    draftOp.current = true
+    try {
+      if (draft) await discardUnsavedPhotos(draft, draftPhotoBaseline)
+      const module = draft?.module ?? 'stallverk'
+      setDraft(null)
+      setDraftPhotoBaseline([])
+      setView({ name: 'list', module })
+    } finally {
+      draftOp.current = false
+    }
+  }
+
   function saveDraft() {
-    if (!draft) return
+    if (!draft || draftOp.current) return
     if (!draft.inventarieId.trim()) {
       setMsg('Ange inventarie-ID')
       return
@@ -129,13 +157,15 @@ export function FieldApp() {
     setMsg('Sparat lokalt')
     setView({ name: 'list', module: draft.module })
     setDraft(null)
+    setDraftPhotoBaseline([])
   }
 
   function removeCurrent() {
-    if (!draft) return
+    if (!draft || draftOp.current) return
     if (!confirm(`Ta bort ${draft.inventarieId || 'objekt'}?`)) return
     setObjects(deleteObject(objects, draft.id))
     setDraft(null)
+    setDraftPhotoBaseline([])
     setView({ name: 'list', module: draft.module })
   }
 
@@ -156,16 +186,24 @@ export function FieldApp() {
   }
 
   async function exportJson() {
-    const json = await toJsonBackup(objects)
-    downloadText(`bussen5-backup-${stamp()}.json`, json, 'application/json')
-    setMsg('JSON-backup nedladdad (inkl. foton)')
+    try {
+      const json = await toJsonBackup(objects)
+      downloadText(`bussen5-backup-${stamp()}.json`, json, 'application/json')
+      setMsg('JSON-backup nedladdad (inkl. foton)')
+    } catch (e) {
+      setMsg(e instanceof Error ? `JSON-export misslyckades: ${e.message}` : 'JSON-export misslyckades')
+    }
   }
 
-  function doReset() {
+  async function doReset() {
     if (!confirm('Återställ till seed-data? Egna ändringar och foton på objekt raderas.')) return
-    setObjects(resetToSeed())
-    setView({ name: 'home' })
-    setMsg('Återställd till seed')
+    try {
+      setObjects(await resetToSeed())
+      setView({ name: 'home' })
+      setMsg('Återställd till seed')
+    } catch (e) {
+      setMsg(e instanceof Error ? `Återställning misslyckades: ${e.message}` : 'Återställning misslyckades')
+    }
   }
 
   const listSource =
@@ -210,12 +248,15 @@ export function FieldApp() {
             className="btn ghost"
             style={{ minHeight: 40, padding: '0 0.6rem' }}
             onClick={() => {
-              if (view.name === 'edit' || view.name === 'new' || view.name === 'checklist') {
-                setDraft(null)
-                setView({ name: 'list', module: draft?.module ?? 'stallverk' })
-              } else {
-                setView({ name: 'home' })
+              if (view.name === 'checklist' && draft) {
+                setView({ name: 'edit', objectId: draft.id })
+                return
               }
+              if (view.name === 'edit' || view.name === 'new') {
+                void cancelDraft()
+                return
+              }
+              setView({ name: 'home' })
             }}
           >
             ←
@@ -370,7 +411,19 @@ export function FieldApp() {
                     <span className="row">
                       <span className={statusClass(o.status)}>{STATUS_LABEL[o.status]}</span>
                       {o.faHg && (
-                        <span className={`pill ${o.faHg === 'HV' ? 'hv' : o.faHg === 'HG' ? 'hg' : ''}`}>
+                        <span
+                          className={`pill ${
+                            o.faHg === 'HV'
+                              ? 'hv'
+                              : o.faHg === 'HG'
+                                ? 'hg'
+                                : o.faHg === 'blandad'
+                                  ? 'blandad'
+                                  : o.faHg === 'okand'
+                                    ? 'okand'
+                                    : ''
+                          }`}
+                        >
                           {o.faHg}
                         </span>
                       )}
@@ -419,7 +472,9 @@ export function FieldApp() {
               type="button"
               className="btn primary block"
               onClick={() => {
+                if (draftOp.current) return
                 setObjects(upsertObject(objects, draft))
+                setDraftPhotoBaseline([...draft.photoIds])
                 setView({ name: 'edit', objectId: draft.id })
                 setMsg('Checklista sparad')
               }}
@@ -466,7 +521,7 @@ export function FieldApp() {
               <button type="button" className="btn block" onClick={() => void exportJson()}>
                 Ladda ner JSON-backup
               </button>
-              <button type="button" className="btn danger block" onClick={doReset}>
+              <button type="button" className="btn danger block" onClick={() => void doReset()}>
                 Återställ seed-data
               </button>
             </div>

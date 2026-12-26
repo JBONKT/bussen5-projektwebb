@@ -68,15 +68,59 @@ export const GUIDE_STEPS: GuideStep[] = GUIDE_FILE.steps
 
 const GUIDE_KEY = 'bussen5-guide-v1'
 const BRIDGE_PORT = 5175
+const BRIDGE_TOKEN_KEY = 'bussen5-bridge-token'
+
+function isPrivateHostname(host: string): boolean {
+  const h = host.toLowerCase()
+  if (h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h === '::1') return true
+  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h)) return true
+  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(h)) return true
+  if (/^172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/.test(h)) return true
+  if (/^169\.254\.\d{1,3}\.\d{1,3}$/.test(h)) return true
+  if (h.endsWith('.local')) return true
+  return false
+}
 
 /** Same host as the page (LAN IP on phone) so the bridge is reachable off-localhost. */
-function bridgeBaseUrl(): string {
+export function bridgeBaseUrl(): string {
   const fromEnv = import.meta.env.VITE_BRIDGE_URL as string | undefined
   if (fromEnv?.trim()) return fromEnv.replace(/\/$/, '')
   if (typeof window !== 'undefined' && window.location?.hostname) {
     return `http://${window.location.hostname}:${BRIDGE_PORT}`
   }
   return `http://127.0.0.1:${BRIDGE_PORT}`
+}
+
+/** Public HTTPS builds must not poll localhost or a non-HTTPS bridge. */
+export function isBridgeAllowed(): boolean {
+  if (typeof window === 'undefined') return false
+  const fromEnv = (import.meta.env.VITE_BRIDGE_URL as string | undefined)?.trim()
+  if (window.location.protocol === 'https:') {
+    return Boolean(fromEnv?.startsWith('https://'))
+  }
+  if (fromEnv) {
+    try {
+      const url = new URL(fromEnv)
+      return url.protocol === 'http:' && isPrivateHostname(url.hostname)
+    } catch {
+      return false
+    }
+  }
+  return isPrivateHostname(window.location.hostname)
+}
+
+export function getBridgeToken(): string {
+  try {
+    const stored = localStorage.getItem(BRIDGE_TOKEN_KEY)?.trim()
+    if (stored) return stored
+  } catch {
+    // Ignore storage access errors and fall back to the build-time token.
+  }
+  return (import.meta.env.VITE_BRIDGE_TOKEN as string | undefined)?.trim() ?? ''
+}
+
+export function setBridgeToken(token: string): void {
+  localStorage.setItem(BRIDGE_TOKEN_KEY, token.trim())
 }
 
 export function loadGuideState(): GuideState {
@@ -171,10 +215,15 @@ export const START_COMMANDS = {
 } as const
 
 async function bridgeFetch<T>(path: string, init?: RequestInit, timeoutMs = 4000): Promise<T> {
+  if (!isBridgeAllowed()) throw new Error('bryggan är avstängd i den här miljön')
+  const token = getBridgeToken()
+  if (!token) throw new Error('saknar brygg-token')
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), timeoutMs)
   try {
-    const res = await fetch(`${bridgeBaseUrl()}${path}`, { ...init, signal: ctrl.signal })
+    const headers = new Headers(init?.headers)
+    headers.set('Authorization', `Bearer ${token}`)
+    const res = await fetch(`${bridgeBaseUrl()}${path}`, { ...init, headers, signal: ctrl.signal })
     if (!res.ok) throw new Error(`bryggan svarade ${res.status}`)
     return (await res.json()) as T
   } finally {
@@ -183,6 +232,7 @@ async function bridgeFetch<T>(path: string, init?: RequestInit, timeoutMs = 4000
 }
 
 export async function bridgeHealth(): Promise<boolean> {
+  if (!isBridgeAllowed() || !getBridgeToken()) return false
   try {
     await bridgeFetch<{ ok: boolean }>('/health', undefined, 1500)
     return true

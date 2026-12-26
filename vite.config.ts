@@ -4,9 +4,10 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 // Project Pages URL: https://jbonkt.github.io/bussen5-projektwebb/
 const pagesBase = '/bussen5-projektwebb/'
+const base = process.env.GITHUB_PAGES === 'true' ? pagesBase : '/'
 
 export default defineConfig({
-  base: process.env.GITHUB_PAGES === 'true' ? pagesBase : '/',
+  base,
   plugins: [
     react(),
     VitePWA({
@@ -22,7 +23,7 @@ export default defineConfig({
         lang: 'sv',
         icons: [
           {
-            src: '/favicon.svg',
+            src: `${base}favicon.svg`,
             sizes: 'any',
             type: 'image/svg+xml',
             purpose: 'any maskable',
@@ -31,7 +32,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,svg,woff2}'],
-        navigateFallback: '/index.html',
+        navigateFallback: `${base}index.html`,
       },
     }),
   ],

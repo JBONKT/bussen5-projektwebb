@@ -5,6 +5,7 @@ import {
   bridgePull,
   bridgePush,
   buildProgressPayload,
+  isBridgeAllowed,
   mergeManualDone,
   saveGuideState,
   type GuideState,
@@ -54,6 +55,10 @@ export function useBridgeSync(
   }, [])
 
   const syncNow = useCallback(async () => {
+    if (!isBridgeAllowed()) {
+      setOnline(false)
+      return
+    }
     try {
       const up = await bridgeHealth()
       setOnline(up)
@@ -69,6 +74,7 @@ export function useBridgeSync(
   }, [pullAndMerge, push])
 
   useEffect(() => {
+    if (!isBridgeAllowed()) return
     let cancelled = false
     async function check() {
       const up = await bridgeHealth()

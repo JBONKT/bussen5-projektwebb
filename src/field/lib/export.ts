@@ -23,8 +23,9 @@ const CSV_COLS = [
   'updatedAt',
 ] as const
 
-function escapeCsv(v: string | boolean | number): string {
-  const s = String(v ?? '')
+export function escapeCsv(v: string | boolean | number): string {
+  let s = String(v ?? '')
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`
   if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`
   return s
 }
@@ -51,23 +52,30 @@ export async function toJsonBackup(objects: InventoryObject[]): Promise<string> 
     // base64 for portability (field backup)
   }))
 
-  // Include photo blobs as base64 for true backup
-  const withData = await Promise.all(
-    photos.map(async (p) => {
-      const buf = await p.blob.arrayBuffer()
-      const bytes = new Uint8Array(buf)
-      let binary = ''
-      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]!)
-      return {
-        id: p.id,
-        objectId: p.objectId,
-        mimeType: p.mimeType,
-        createdAt: p.createdAt,
-        caption: p.caption,
-        dataBase64: btoa(binary),
-      }
-    }),
-  )
+  // Include photo blobs as base64 for true backup. Encode sequentially so
+  // mobile Safari does not hold every decoded blob in memory at once.
+  const withData: {
+    id: string
+    objectId: string
+    mimeType: string
+    createdAt: string
+    caption: string
+    dataBase64: string
+  }[] = []
+  for (const p of photos) {
+    const buf = await p.blob.arrayBuffer()
+    const bytes = new Uint8Array(buf)
+    let binary = ''
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]!)
+    withData.push({
+      id: p.id,
+      objectId: p.objectId,
+      mimeType: p.mimeType,
+      createdAt: p.createdAt,
+      caption: p.caption,
+      dataBase64: btoa(binary),
+    })
+  }
 
   return JSON.stringify(
     {
@@ -87,7 +95,8 @@ export function downloadText(filename: string, content: string, mime: string): v
   a.href = url
   a.download = filename
   a.click()
-  URL.revokeObjectURL(url)
+  // iOS Safari starts the download asynchronously; revoke after it has begun.
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
 export function stamp(): string {
