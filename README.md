@@ -54,16 +54,21 @@ objekt/vy. Guiden fungerar offline (stegen ligger i `src/field/data/guide-steps.
 För kopplingen till HauHau (permanent minne, frågor) på Macen — i en **andra** terminal:
 
 ```bash
-npm run bridge        # :5175 på LAN (0.0.0.0). Endast localhost: BUSSEN5_BRIDGE_HOST=127.0.0.1 npm run bridge
+# Kräver Bearer-token. Bryggan lyssnar som standard på 127.0.0.1:5175.
+BUSSEN5_BRIDGE_TOKEN='byt-mig' npm run bridge
 bussen5 start         # guide + HauHau i terminalen
 ```
 
-Appen anropar bryggan på **samma hostnamn** som sidan (t.ex. `http://192.168.x.x:5175` från telefonen).
-Överskriv vid behov med `VITE_BRIDGE_URL`.
+Samma token måste finnas i fältappen: sätt `VITE_BRIDGE_TOKEN` när Vite startas, eller klistra in
+token i HauHau-guidens tokenfält (sparas i `localStorage`).
 
-Bryggan delar framsteg via `~/.hauhau/bussen5/progress.json`. CORS tillåter privat LAN/localhost
-på portarna 5173, 4173, 5174 och 4174. Exponera inte portarna mot internet (ingen portforward).
-GitHub Pages (`https://jbonkt.github.io`) anropar inte bryggan.
+Appen anropar bryggan på **samma hostnamn** som sidan. Överskriv vid behov med `VITE_BRIDGE_URL`.
+LAN-bind kräver uttryckligen `BUSSEN5_BRIDGE_HOST=0.0.0.0`.
+
+Bryggan delar framsteg via `~/.hauhau/bussen5/progress.json`. Anrop kräver giltig `Origin`,
+`Host` och `Authorization: Bearer …`. CORS tillåter privat LAN/localhost på portarna 5173, 4173,
+5174 och 4174. Exponera inte portarna mot internet (ingen portforward).
+Publika HTTPS-byggen (GitHub Pages) pollar inte bryggan.
 
 Uppdatera stegen från HauHau-skillen med `npm run sync-steps`.
 

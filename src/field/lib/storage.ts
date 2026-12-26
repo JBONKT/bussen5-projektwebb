@@ -3,8 +3,27 @@ import { FA_HG_HINTS, OBJEKT_SEED, STALLVERK_SEED } from '../data/seed'
 import type { InventoryObject, PhotoRecord, SeedTemplate } from '../types'
 
 const LS_KEY = 'bussen5-inventering-v1'
+const LS_CORRUPT_PREFIX = `${LS_KEY}-corrupt-`
 const DB_NAME = 'bussen5-photos'
 const DB_VERSION = 1
+
+let lastLoadWarning = ''
+
+export function getStorageWarning(): string {
+  return lastLoadWarning
+}
+
+function backupCorruptJson(raw: string): void {
+  try {
+    localStorage.setItem(`${LS_CORRUPT_PREFIX}${Date.now()}`, raw)
+  } catch {
+    // Quota or private mode: keep going so the field app still opens.
+  }
+}
+
+function seedObjects(): InventoryObject[] {
+  return [...STALLVERK_SEED, ...OBJEKT_SEED].map(fromSeed)
+}
 
 interface PhotoDB extends DBSchema {
   photos: {
@@ -51,18 +70,24 @@ function fromSeed(t: SeedTemplate): InventoryObject {
 }
 
 export function loadObjects(): InventoryObject[] {
-  try {
-    const raw = localStorage.getItem(LS_KEY)
-    if (!raw) {
-      const seeded = [...STALLVERK_SEED, ...OBJEKT_SEED].map(fromSeed)
-      saveObjects(seeded)
-      return seeded
-    }
-    return JSON.parse(raw) as InventoryObject[]
-  } catch {
-    const seeded = [...STALLVERK_SEED, ...OBJEKT_SEED].map(fromSeed)
+  lastLoadWarning = ''
+  const raw = localStorage.getItem(LS_KEY)
+  if (!raw) {
+    const seeded = seedObjects()
     saveObjects(seeded)
     return seeded
+  }
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed)) {
+      throw new Error('sparad data är inte en lista')
+    }
+    return parsed as InventoryObject[]
+  } catch {
+    backupCorruptJson(raw)
+    lastLoadWarning =
+      'Sparad inventeringsdata var skadad. En backup av original-JSON finns i webbläsaren; seed-data har laddats i vyn utan att radera backupen.'
+    return seedObjects()
   }
 }
 
@@ -93,9 +118,15 @@ export function deleteObject(
   return next
 }
 
-export function resetToSeed(): InventoryObject[] {
+export async function resetToSeed(): Promise<InventoryObject[]> {
   localStorage.removeItem(LS_KEY)
+  await clearPhotos()
   return loadObjects()
+}
+
+export async function clearPhotos(): Promise<void> {
+  const db = await getDb()
+  await db.clear('photos')
 }
 
 function getDb() {
@@ -176,6 +207,11 @@ export function createBlank(module: InventoryObject['module']): InventoryObject 
   }
 }
 
+function regexMatches(pattern: RegExp, text: string): boolean {
+  pattern.lastIndex = 0
+  return pattern.test(text)
+}
+
 export function hintFaHg(
   systemTyp: string,
   inventarieId: string,
@@ -185,7 +221,7 @@ export function hintFaHg(
     const ok =
       typeof h.match === 'string'
         ? text.toLowerCase().includes(h.match.toLowerCase())
-        : h.match.test(text)
+        : regexMatches(h.match, text) || regexMatches(h.match, inventarieId)
     if (ok) return { faHg: h.faHg, note: h.note }
   }
   return null

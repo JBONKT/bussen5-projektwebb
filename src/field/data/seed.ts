@@ -56,7 +56,7 @@ export const FA_HG_HINTS: { match: RegExp | string; faHg: 'HV' | 'HG' | 'blandad
   { match: /reservkraft/i, faHg: 'HG', note: 'Bilaga 3: reservkraft = HG alla' },
   { match: /komfort|LA01-E/i, faHg: 'HV', note: 'Bilaga 3: komfortkyla = HV alla' },
   { match: /process|frys|kallager/i, faHg: 'blandad', note: 'Bilaga 3: processkyl = HV äger, HG drift/UH/utbyte' },
-  { match: /^LA|^LV|^UC/i, faHg: 'HV', note: 'Bilaga 1-objekt: oftast HV (kolla Bilaga 3 per typ)' },
+  { match: /(?:^|[^A-Za-z0-9])(?:LA\d[\w-]*|LV\d+|UC)\b/i, faHg: 'HV', note: 'Bilaga 1-objekt: oftast HV (kolla Bilaga 3 per typ)' },
 ]
 
 export const SKAP_CHECKLIST = [

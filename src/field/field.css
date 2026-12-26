@@ -309,6 +309,8 @@ a {
 .pill.gap { color: var(--gap); border-color: color-mix(in srgb, var(--gap) 50%, var(--line)); }
 .pill.hv { color: #7ec8a3; }
 .pill.hg { color: #e0b36a; }
+.pill.blandad { color: #c9b6e4; }
+.pill.okand { color: var(--muted); }
 
 .btn-row {
   display: flex;

@@ -8,9 +8,6 @@ export const META = {
   bilaga3: 'Bilaga 3 (191220) — FA/HG',
   area: '~30 000 m²',
   date: '2026-12-01',
-  inventeringsappPath: '/Users/johan/Desktop/bussen5-inventering',
-  inventeringsappUrl: 'http://127.0.0.1:5173',
-  inventeringsappSibling: '../bussen5-inventering',
 } as const
 
 export const PREFERENCES = [

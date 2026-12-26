@@ -10,6 +10,7 @@ interface Props {
 
 export function PhotoCapture({ objectId, photoIds, onChange }: Props) {
   const [photos, setPhotos] = useState<{ record: PhotoRecord; url: string }[]>([])
+  const [error, setError] = useState('')
 
   useEffect(() => {
     let alive = true
@@ -33,11 +34,19 @@ export function PhotoCapture({ objectId, photoIds, onChange }: Props) {
   async function onFiles(files: FileList | null) {
     if (!files?.length) return
     const ids = [...photoIds]
-    for (const file of Array.from(files)) {
-      const rec = await savePhoto(objectId, file)
-      ids.push(rec.id)
+    const added: string[] = []
+    setError('')
+    try {
+      for (const file of Array.from(files)) {
+        const rec = await savePhoto(objectId, file)
+        added.push(rec.id)
+        ids.push(rec.id)
+      }
+      onChange(ids)
+    } catch (e) {
+      await Promise.all(added.map((id) => deletePhoto(id)))
+      setError(e instanceof Error ? e.message : 'Kunde inte spara foto')
     }
-    onChange(ids)
   }
 
   async function remove(id: string) {
@@ -60,6 +69,11 @@ export function PhotoCapture({ objectId, photoIds, onChange }: Props) {
           />
         </label>
       </div>
+      {error && (
+        <p className="hint-box" role="alert">
+          {error}
+        </p>
+      )}
       {photos.length > 0 && (
         <div className="photos" style={{ marginTop: '0.5rem' }}>
           {photos.map(({ record, url }) => (
