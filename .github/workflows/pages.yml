@@ -20,6 +20,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Field JSON backups stay in git (LFS); they must not enter the Pages artifact.
+          lfs: false
 
       - name: Setup Node
         uses: actions/setup-node@v4
