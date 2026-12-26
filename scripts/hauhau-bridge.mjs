@@ -383,7 +383,7 @@ const server = http.createServer(async (req, res) => {
 
 function waitForChild(child) {
   return new Promise((resolve) => {
-    if (!child || child.exitCode !== null) {
+    if (!child || !children.has(child)) {
       resolve()
       return
     }
@@ -396,12 +396,10 @@ async function shutdown() {
   shuttingDown = true
   const closed = new Promise((resolve) => server.close(resolve))
   const deadline = Date.now() + KILL_GRACE_MS + 250
-  while (Date.now() < deadline) {
-    const live = [...children]
-    for (const child of live) stopChild(child)
-    if (live.length === 0) break
+  while (Date.now() < deadline && children.size > 0) {
+    for (const child of children) stopChild(child)
     await Promise.race([
-      Promise.all(live.map((child) => waitForChild(child))),
+      Promise.all([...children].map((child) => waitForChild(child))),
       new Promise((resolve) => setTimeout(resolve, 50)),
     ])
   }
