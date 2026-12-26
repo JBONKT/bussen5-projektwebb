@@ -453,6 +453,18 @@ a {
   font-weight: 500;
 }
 
+/* Hub `.check-row input` sizes checkboxes at 1.15rem. Field notes are text fields. */
+.check-row input {
+  width: 100%;
+  height: auto;
+  min-height: var(--tap);
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg-elev);
+}
+
 .offline-banner {
   font-size: 0.78rem;
   text-align: center;
