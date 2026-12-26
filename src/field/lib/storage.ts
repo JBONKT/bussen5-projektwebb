@@ -15,6 +15,10 @@ export function getStorageWarning(): string {
 
 function backupCorruptJson(raw: string): void {
   try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (key?.startsWith(LS_CORRUPT_PREFIX) && localStorage.getItem(key) === raw) return
+    }
     localStorage.setItem(`${LS_CORRUPT_PREFIX}${Date.now()}`, raw)
   } catch {
     // Quota or private mode: keep going so the field app still opens.
@@ -119,8 +123,8 @@ export function deleteObject(
 }
 
 export async function resetToSeed(): Promise<InventoryObject[]> {
-  localStorage.removeItem(LS_KEY)
   await clearPhotos()
+  localStorage.removeItem(LS_KEY)
   return loadObjects()
 }
 

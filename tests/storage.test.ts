@@ -50,6 +50,9 @@ describe('loadObjects corrupt backup', () => {
     const backups = [...store.entries()].filter(([key]) => key.startsWith(`${LS_KEY}-corrupt-`))
     expect(backups).toHaveLength(1)
     expect(backups[0]?.[1]).toBe(corrupt)
+    loadObjects()
+    const backupsAfterReload = [...store.entries()].filter(([key]) => key.startsWith(`${LS_KEY}-corrupt-`))
+    expect(backupsAfterReload).toHaveLength(1)
   })
 
   it('treats non-array JSON as corrupt', () => {

@@ -3,12 +3,12 @@
 // Standard: lyssnar endast på localhost. Sätt BUSSEN5_BRIDGE_HOST för ett annat bind-värdnamn.
 import { spawn } from 'node:child_process'
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import http from 'node:http'
 import { homedir, networkInterfaces } from 'node:os'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 
 const PORT = Number(process.env.BUSSEN5_BRIDGE_PORT ?? 5175)
 const HOST = process.env.BUSSEN5_BRIDGE_HOST ?? '127.0.0.1'
@@ -365,22 +365,43 @@ const server = http.createServer(async (req, res) => {
   } catch (err) {
     const status = err && typeof err === 'object' && 'statusCode' in err ? Number(err.statusCode) || 400 : 400
     send(res, status, { ok: false, error: err instanceof Error ? err.message : 'fel' }, origin)
+    if (status === 413) {
+      if (res.writableEnded) req.destroy()
+      else res.once('finish', () => req.destroy())
+    }
   }
 })
 
-function shutdown() {
+function waitForChild(child) {
+  return new Promise((resolve) => {
+    if (!child || child.exitCode !== null) {
+      resolve()
+      return
+    }
+    child.once('close', resolve)
+  })
+}
+
+async function shutdown() {
   if (shuttingDown) return
   shuttingDown = true
-  for (const child of children) stopChild(child)
-  server.close(() => process.exit(0))
-  setTimeout(() => process.exit(1), KILL_GRACE_MS).unref()
+  const pending = [...children].map((child) => {
+    stopChild(child)
+    return waitForChild(child)
+  })
+  server.close()
+  await Promise.race([
+    Promise.all(pending),
+    new Promise((resolve) => setTimeout(resolve, KILL_GRACE_MS + 250)),
+  ])
+  process.exit(0)
 }
 
 function isDirectRun() {
   const entry = process.argv[1]
   if (!entry) return false
   try {
-    return import.meta.url === pathToFileURL(path.resolve(entry)).href
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(entry)
   } catch {
     return false
   }

@@ -110,13 +110,13 @@ export function isBridgeAllowed(): boolean {
 }
 
 export function getBridgeToken(): string {
-  const fromEnv = (import.meta.env.VITE_BRIDGE_TOKEN as string | undefined)?.trim()
-  if (fromEnv) return fromEnv
   try {
-    return localStorage.getItem(BRIDGE_TOKEN_KEY)?.trim() ?? ''
+    const stored = localStorage.getItem(BRIDGE_TOKEN_KEY)?.trim()
+    if (stored) return stored
   } catch {
-    return ''
+    // Ignore storage access errors and fall back to the build-time token.
   }
+  return (import.meta.env.VITE_BRIDGE_TOKEN as string | undefined)?.trim() ?? ''
 }
 
 export function setBridgeToken(token: string): void {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { GuidePanel } from './components/GuidePanel'
 import { PhotoCapture } from './components/PhotoCapture'
@@ -47,6 +47,7 @@ export function FieldApp() {
   const [statusFilter, setStatusFilter] = useState<Status | 'alla'>('alla')
   const [draft, setDraft] = useState<InventoryObject | null>(null)
   const [draftPhotoBaseline, setDraftPhotoBaseline] = useState<string[]>([])
+  const draftOp = useRef(false)
   const [msg, setMsg] = useState(() => getStorageWarning())
   const [guide, setGuideState] = useState<GuideState>(() => loadGuideState())
 
@@ -132,15 +133,21 @@ export function FieldApp() {
   }
 
   async function cancelDraft() {
-    if (draft) await discardUnsavedPhotos(draft, draftPhotoBaseline)
-    const module = draft?.module ?? 'stallverk'
-    setDraft(null)
-    setDraftPhotoBaseline([])
-    setView({ name: 'list', module })
+    if (draftOp.current) return
+    draftOp.current = true
+    try {
+      if (draft) await discardUnsavedPhotos(draft, draftPhotoBaseline)
+      const module = draft?.module ?? 'stallverk'
+      setDraft(null)
+      setDraftPhotoBaseline([])
+      setView({ name: 'list', module })
+    } finally {
+      draftOp.current = false
+    }
   }
 
   function saveDraft() {
-    if (!draft) return
+    if (!draft || draftOp.current) return
     if (!draft.inventarieId.trim()) {
       setMsg('Ange inventarie-ID')
       return
@@ -154,7 +161,7 @@ export function FieldApp() {
   }
 
   function removeCurrent() {
-    if (!draft) return
+    if (!draft || draftOp.current) return
     if (!confirm(`Ta bort ${draft.inventarieId || 'objekt'}?`)) return
     setObjects(deleteObject(objects, draft.id))
     setDraft(null)
@@ -465,7 +472,9 @@ export function FieldApp() {
               type="button"
               className="btn primary block"
               onClick={() => {
+                if (draftOp.current) return
                 setObjects(upsertObject(objects, draft))
+                setDraftPhotoBaseline([...draft.photoIds])
                 setView({ name: 'edit', objectId: draft.id })
                 setMsg('Checklista sparad')
               }}
