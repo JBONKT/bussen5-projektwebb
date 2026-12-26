@@ -272,6 +272,7 @@ function readBody(req) {
 
 function send(res, status, payload, origin) {
   const headers = { 'Content-Type': 'application/json; charset=utf-8' }
+  if (status === 413) headers.Connection = 'close'
   if (origin && isAllowedOrigin(origin)) {
     headers['Access-Control-Allow-Origin'] = origin
     headers.Vary = 'Origin'
@@ -366,8 +367,8 @@ const server = http.createServer(async (req, res) => {
     const status = err && typeof err === 'object' && 'statusCode' in err ? Number(err.statusCode) || 400 : 400
     send(res, status, { ok: false, error: err instanceof Error ? err.message : 'fel' }, origin)
     if (status === 413) {
-      if (res.writableEnded) req.destroy()
-      else res.once('finish', () => req.destroy())
+      // Drain the unread body so the client can finish writing and read the 413.
+      req.resume()
     }
   }
 })
@@ -389,9 +390,9 @@ async function shutdown() {
     stopChild(child)
     return waitForChild(child)
   })
-  server.close()
+  const closed = new Promise((resolve) => server.close(resolve))
   await Promise.race([
-    Promise.all(pending),
+    Promise.all([closed, ...pending]),
     new Promise((resolve) => setTimeout(resolve, KILL_GRACE_MS + 250)),
   ])
   process.exit(0)
