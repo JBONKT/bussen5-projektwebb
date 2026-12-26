@@ -217,6 +217,10 @@ function stopChild(child) {
 
 function run(args, timeoutMs) {
   return new Promise((resolve) => {
+    if (shuttingDown) {
+      resolve({ ok: false, output: 'bryggan stänger' })
+      return
+    }
     if (!existsSync(BUSSEN5_BIN)) {
       resolve({ ok: false, output: `hittar inte ${BUSSEN5_BIN}` })
       return
@@ -247,10 +251,13 @@ function run(args, timeoutMs) {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let size = 0
+    let tooLarge = false
     const chunks = []
     req.on('data', (chunk) => {
+      if (tooLarge) return
       size += chunk.length
       if (size > MAX_BODY) {
+        tooLarge = true
         const err = new Error('för stor förfrågan')
         err.statusCode = 413
         req.pause()
@@ -260,6 +267,7 @@ function readBody(req) {
       chunks.push(chunk)
     })
     req.on('end', () => {
+      if (tooLarge) return
       try {
         resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {})
       } catch {
@@ -386,14 +394,23 @@ function waitForChild(child) {
 async function shutdown() {
   if (shuttingDown) return
   shuttingDown = true
-  const pending = [...children].map((child) => {
-    stopChild(child)
-    return waitForChild(child)
-  })
   const closed = new Promise((resolve) => server.close(resolve))
+  const deadline = Date.now() + KILL_GRACE_MS + 250
+  while (Date.now() < deadline) {
+    const live = [...children]
+    for (const child of live) stopChild(child)
+    if (live.length === 0) break
+    await Promise.race([
+      Promise.all(live.map((child) => waitForChild(child))),
+      new Promise((resolve) => setTimeout(resolve, 50)),
+    ])
+  }
+  for (const child of children) {
+    if (child.exitCode === null) child.kill('SIGKILL')
+  }
   await Promise.race([
-    Promise.all([closed, ...pending]),
-    new Promise((resolve) => setTimeout(resolve, KILL_GRACE_MS + 250)),
+    closed,
+    new Promise((resolve) => setTimeout(resolve, Math.max(0, deadline - Date.now()))),
   ])
   process.exit(0)
 }
