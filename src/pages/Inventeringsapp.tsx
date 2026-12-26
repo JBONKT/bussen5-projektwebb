@@ -1,4 +1,4 @@
-import { META } from '../data/meta'
+import { Link } from 'react-router-dom'
 
 export function Inventeringsapp() {
   return (
@@ -6,31 +6,21 @@ export function Inventeringsapp() {
       <header className="page-head">
         <h1>Inventeringsapp</h1>
         <p className="muted">
-          Separat fältapp (Vite + React) för ställverk, Bilaga 1-objekt, gaplista, foto och export.
-          Denna hub länkar — den ersätter inte appen.
+          Fältappen för ställverk, Bilaga 1-objekt, gaplista, foto och export körs i samma projekt
+          under <code>/falt</code>. Hubben och fältvyn delar origin, så lokal data stannar i den
+          här webbläsaren.
         </p>
       </header>
 
       <section className="section launch">
-        <h2>Starta lokalt</h2>
-        <ol className="steps">
-          <li>
-            Öppna terminal i <code>{META.inventeringsappPath}</code>
-          </li>
-          <li>
-            Kör <code>npm install</code> (första gången) och <code>npm run dev</code>
-          </li>
-          <li>
-            Öppna <a href={META.inventeringsappUrl}>{META.inventeringsappUrl}</a> (typisk port
-            5173)
-          </li>
-        </ol>
-        <p className="muted small">
-          Sibling-sökväg från denna webb: <code>{META.inventeringsappSibling}</code>
+        <h2>Öppna fältvyn</h2>
+        <p className="muted">
+          På telefon: öppna samma Vite-URL som hubben (Network-adressen) och gå till fältvyn.
+          Data sparas lokalt även utan HauHau-bryggan.
         </p>
-        <a className="btn primary" href={META.inventeringsappUrl} target="_blank" rel="noreferrer">
-          Öppna inventeringsapp
-        </a>
+        <Link className="btn primary" to="/falt">
+          Öppna fältinventering
+        </Link>
       </section>
 
       <section className="section">
@@ -52,10 +42,10 @@ export function Inventeringsapp() {
       </section>
 
       <section className="section">
-        <h2>Denna hub vs appen</h2>
+        <h2>Hub vs fältvy</h2>
         <ul className="bullet">
           <li>Hub: läsa planer, kryssa ställverkschecklista, bläddra 1751/FA/HG offline</li>
-          <li>App: fältdata, foto, status, export — körs i {META.inventeringsappSibling}</li>
+          <li>Fältvy: fältdata, foto, status, export — samma app, route <code>/falt</code></li>
         </ul>
       </section>
     </div>

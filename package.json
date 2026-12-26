@@ -5,11 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "bridge": "node scripts/hauhau-bridge.mjs",
+    "sync-steps": "cp \"$HOME/HauHau-CLI/skills/bussen5-inventering/steps.json\" src/field/data/guide-steps.json",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview"
   },
   "dependencies": {
+    "idb": "^8.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"

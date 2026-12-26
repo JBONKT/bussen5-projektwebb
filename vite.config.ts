@@ -13,9 +13,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'Inventering Bussen 5 — Projektwebb',
+        name: 'Inventering Bussen 5',
         short_name: 'Bussen 5',
-        description: 'Översiktshub för inventering Bussen 5 (Sodexo 1751)',
+        description: 'Hub och fältinventering för Bussen 5 (Sodexo 1751)',
         theme_color: '#1a3d45',
         background_color: '#f3f6f5',
         display: 'standalone',
@@ -36,11 +36,14 @@ export default defineConfig({
     }),
   ],
   server: {
-    host: '127.0.0.1',
+    // 0.0.0.0 so phone/tablet on same LAN can open hub and /falt
+    host: true,
     port: 5174,
+    strictPort: true,
   },
   preview: {
-    host: '127.0.0.1',
+    host: true,
     port: 4174,
+    strictPort: true,
   },
 })

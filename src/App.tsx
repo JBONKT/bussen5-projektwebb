@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
+import { FieldApp } from './field/FieldApp'
 import { Overview } from './pages/Overview'
 import { Stallverk } from './pages/Stallverk'
 import { Objects } from './pages/Objects'
@@ -14,6 +15,7 @@ export default function App() {
   return (
     <BrowserRouter basename={routerBasename}>
       <Routes>
+        <Route path="falt" element={<FieldApp />} />
         <Route element={<Layout />}>
           <Route index element={<Overview />} />
           <Route path="stallverk" element={<Stallverk />} />
